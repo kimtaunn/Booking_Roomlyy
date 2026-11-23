@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Quản lý phòng | Roomly{% endblock %}
+{% block content %}
+<section class="content-section management-page">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">KHU VỰC QUẢN TRỊ</div>
+      <h1 class="page-title">Quản lý phòng</h1>
+    </div>
+    {% if user.role == "ADMIN" %}
+      <a class="button button-outline button-small" href="{% url 'admin_dashboard' %}">Tổng quan</a>
+    {% endif %}
+  </div>
+
+  <nav class="management-tabs {% if user.role != 'ADMIN' %}management-tabs-two{% endif %}" aria-label="Mục quản lý phòng">
+    <a href="?section=rooms" class="{% if section == 'rooms' %}active{% endif %}">Danh sách phòng</a>
+    {% if user.role == "ADMIN" %}
+      <a href="?section=add" class="{% if section == 'add' %}active{% endif %}">Thêm phòng mới</a>
+    {% endif %}
+    <a href="?section=bookings" class="{% if section == 'bookings' %}active{% endif %}">
+      <span>Lịch đặt phòng <span class="booking-request-dot" id="booking-request-indicator" aria-label="Có yêu cầu đặt phòng mới" hidden></span></span>
+    </a>
+  </nav>
+
+  {% if section == "rooms" %}
+    <section class="management-panel">
+      <div class="management-panel-heading">
+        <div>
+          <h2>Danh sách phòng</h2>
+          <p class="form-panel-note">{{ rooms|length }} phòng hiện có{% if search %} cho “{{ search }}”{% endif %}</p>
+        </div>
+      </div>
+      <form method="get" class="management-search">
+        <input type="hidden" name="section" value="rooms">
+        <label class="visually-hidden" for="room-search">Tìm phòng hoặc thiết bị</label>
+        <input class="form-control" id="room-search" name="q" value="{{ search }}" placeholder="Tìm phòng hoặc thiết bị">
+        <button class="button button-outline button-small" type="submit">Tìm</button>
+      </form>
+      {% if rooms %}
+        <div class="management-list">
+          {% for room in rooms %}
+            <article class="management-list-row">
+              <div class="management-list-main">
+                <strong>{{ room.name }}</strong>
+                <span>{{ room.room_type_label }} · {{ room.capacity }} chỗ · {{ room.booking_count }} lần đặt</span>
+                <small>{% if room.equipment %}{{ room.equipment|join:", " }}{% else %}Chưa khai báo thiết bị{% endif %}</small>
+              </div>
+              <div class="management-row-actions">
+                {% if room.is_active %}
+                  <span class="status-badge status-approved">Đang hoạt động</span>
+                {% else %}
+                  <span class="status-badge status-cancelled">Đã ngừng</span>
+                {% endif %}
+                {% if user.role == "ADMIN" %}
+                  <a class="button button-outline button-small" href="{% url 'admin_room_edit' room.id %}">Sửa</a>
+                {% endif %}
+                <form method="post" action="{% url 'admin_room_status' room.id %}">
+                  {% csrf_token %}
+                  {% if room.is_active %}
+                    <input type="hidden" name="is_active" value="false">
+                    <button class="button button-quiet button-small" type="submit"
+                      {% if user.role != "ADMIN" %}disabled{% endif %}
+                      onclick="return confirm('Ngừng hoạt động phòng này?')">Ngừng</button>
+                  {% else %}
+                    <input type="hidden" name="is_active" value="true">
+                    <button class="button button-quiet button-small" type="submit"
+                      {% if user.role != "ADMIN" %}disabled{% endif %}>Mở lại</button>
+                  {% endif %}
+                </form>
+                {% if user.role == "ADMIN" %}
+                  <form method="post" action="{% url 'admin_room_delete' room.id %}">
+                    {% csrf_token %}
+                    <button class="button button-danger button-small" type="submit"
+                      onclick="return confirm('Xóa phòng này? Chỉ được xóa khi không còn lịch đặt chưa qua.')">Xóa</button>
+                  </form>
+                {% endif %}
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="management-empty">Không tìm thấy phòng phù hợp.</p>
+      {% endif %}
+    </section>
+
+  {% elif section == "add" and user.role == "ADMIN" %}
+    <section class="management-panel management-form-panel">
+      <h2>Thêm phòng mới</h2>
+      <p class="form-panel-note">Phòng mới sẽ xuất hiện trong danh sách phòng khi được bật hoạt động.</p>
+      <form method="post" action="?section=add" class="booking-form">
+        {% csrf_token %}
+        <input type="hidden" name="section" value="add">
+        {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+        {% for field in form %}
+          {% if field.name != "is_active" %}
+            <div class="field-group">
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+            </div>
+          {% endif %}
+        {% endfor %}
+        <label class="checkbox-field">{{ form.is_active }} Cho phép đặt phòng ngay</label>
+        {% if form.is_active.errors %}<div class="field-error">{{ form.is_active.errors }}</div>{% endif %}
+        <button class="button button-primary button-wide" type="submit">Tạo phòng</button>
+      </form>
+    </section>
+
+  {% elif section == "bookings" %}
+    <section class="management-panel room-bookings-panel" id="room-bookings">
+      <div class="management-panel-heading">
+        <div>
+          <div class="eyebrow">THEO TỪNG KHÔNG GIAN</div>
+          <h2>Lịch đặt phòng</h2>
+          <p class="form-panel-note">Khi bấm Duyệt, Từ chối hoặc Hủy khỏi hàng chờ, AI tự tạo phản hồi rồi gửi quyết định.</p>
+        </div>
+        <form method="get" class="management-filter">
+          <input type="hidden" name="section" value="bookings">
+          {% if search %}<input type="hidden" name="q" value="{{ search }}">{% endif %}
+          <label for="booking-status">Trạng thái</label>
+          <select class="form-control" id="booking-status" name="booking_status" onchange="this.form.submit()">
+            {% for value, label in booking_status_options %}
+              <option value="{{ value }}" {% if booking_status == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+      {% if room_bookings %}
+        <div class="room-booking-groups">
+          {% for group in room_bookings %}
+            <article class="room-booking-group">
+              <header class="room-booking-group-heading">
+                <div>
+                  <h3>{{ group.room.name }}</h3>
+                  <span>{{ group.room.room_type_label }} · {{ group.room.capacity }} chỗ</span>
+                </div>
+                <div class="room-booking-room-actions">
+                  <span class="status-badge {% if group.room.is_active %}status-approved{% else %}status-cancelled{% endif %}">
+                    {% if group.room.is_active %}Đang hoạt động{% else %}Đã ngừng{% endif %}
+                  </span>
+                  {% if user.role == "ADMIN" %}
+                    <a class="button button-outline button-small" href="{% url 'admin_room_edit' group.room.id %}?next=bookings">Sửa</a>
+                  {% endif %}
+                  {% if user.role == "ADMIN" %}
+                  <form method="post" action="{% url 'admin_room_status' group.room.id %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="bookings">
+                    {% if group.room.is_active %}
+                      <input type="hidden" name="is_active" value="false">
+                      <button class="button button-quiet button-small" type="submit"
+                        onclick="return confirm('Ngừng hoạt động phòng này?')">Ngừng</button>
+                    {% else %}
+                      <input type="hidden" name="is_active" value="true">
+                      <button class="button button-quiet button-small" type="submit">Mở lại</button>
+                    {% endif %}
+                  </form>
+                  {% endif %}
+                  {% if user.role == "ADMIN" %}
+                    <form method="post" action="{% url 'admin_room_delete' group.room.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="bookings">
+                      <button class="button button-danger button-small" type="submit"
+                        onclick="return confirm('Xóa phòng này? Chỉ được xóa khi không còn lịch đặt chưa qua.')">Xóa</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </header>
+              {% for booking in group.bookings %}
+                <div class="room-booking-item">
+                  <div class="room-booking-details">
+                    <strong>{{ booking.start_time|date:"d/m/Y H:i" }} – {{ booking.end_time|date:"d/m/Y H:i" }}</strong>
+                    <span>{{ booking.attendee_count }} người · {{ booking.purpose }}</span>
+                    <small>Người đặt: {{ booking.booked_by_name }}</small>
+                    {% if booking.booked_by_email %}
+                      <small>Email:
+                        <a href="mailto:{{ booking.booked_by_email }}">{{ booking.booked_by_email }}</a>
+                      </small>
+                    {% endif %}
+                    {% if booking.booked_by_phone %}<small>Số điện thoại: {{ booking.booked_by_phone }}</small>{% endif %}
+                    {% if booking.booked_by_department %}<small>Đơn vị: {{ booking.booked_by_department }}</small>{% endif %}
+                    {% if booking.decision_reason %}<small>Lý do: {{ booking.decision_reason }}</small>{% endif %}
+                    {% if booking.status == "WAITING" %}
+                      <small>Chỉ duyệt được khi khung giờ đã trống; nếu còn trùng lịch, yêu cầu vẫn nằm trong hàng chờ.</small>
+                    {% endif %}
+                  </div>
+                  <span class="status-badge status-{{ booking.status|lower }}">{{ booking.status_label }}</span>
+                  {% if booking.status == "PENDING" %}
+                    <div class="management-decision-actions">
+                    <button class="button button-primary button-small booking-decision-open" type="button"
+                      data-decision="APPROVED"
+                      data-action="{% url 'admin_booking_decision' booking.id %}"
+                      data-reason-url="{% url 'api_decision_reason' booking.id %}">Duyệt</button>
+                    <button class="button button-danger button-small booking-decision-open" type="button"
+                      data-decision="REJECTED"
+                      data-action="{% url 'admin_booking_decision' booking.id %}"
+                      data-reason-url="{% url 'api_decision_reason' booking.id %}">Từ chối</button>
+                    </div>
+                  {% elif booking.status == "APPROVED" and user.role == "ADMIN" %}
+                    <form method="post" action="{% url 'admin_booking_cancel' booking.id %}" class="management-decision-form">
+                      {% csrf_token %}
+                      <label class="visually-hidden" for="cancel-reason-{{ booking.id }}">Lý do hủy lịch</label>
+                      <input class="form-control" id="cancel-reason-{{ booking.id }}" name="reason" maxlength="1000"
+                        placeholder="Lý do hủy lịch" required>
+                      <button class="button button-danger button-small" type="submit"
+                        onclick="return confirm('Hủy lịch đã duyệt này?')">Hủy lịch</button>
+                    </form>
+                  {% elif booking.status == "WAITING" %}
+                    <div class="management-decision-actions">
+                      <form method="post" action="{% url 'admin_waitlist_decision' booking.id %}"
+                        class="management-waitlist-decision-form"
+                        data-reason-url="{% url 'api_waitlist_decision_reason' booking.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="decision" value="APPROVED">
+                        <input type="hidden" name="reason" value="">
+                        <button class="button button-primary button-small" type="submit"
+                          title="AI tự tạo phản hồi; chỉ duyệt khi khung giờ không còn xung đột">Duyệt</button>
+                      </form>
+                      <form method="post" action="{% url 'admin_waitlist_decision' booking.id %}"
+                        class="management-waitlist-cancel-form management-waitlist-decision-form"
+                        data-reason-url="{% url 'api_waitlist_decision_reason' booking.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="decision" value="CANCELLED">
+                        <input type="hidden" name="reason" value="">
+                        <label class="visually-hidden" for="waitlist-cancel-reason-{{ booking.id }}">Ghi chú cho AI khi hủy khỏi danh sách chờ</label>
+                        <input class="form-control" id="waitlist-cancel-reason-{{ booking.id }}"
+                          name="reason_hint" maxlength="1000" placeholder="Ghi chú cho AI (không bắt buộc)">
+                        <button class="button button-danger button-small" type="submit"
+                          onclick="return confirm('Hủy yêu cầu này khỏi danh sách chờ?')">Hủy khỏi hàng chờ</button>
+                      </form>
+                    </div>
+                  {% endif %}
+                  {% if booking.status == "PENDING" or booking.status == "WAITING" %}
+                    <p class="booking-decision-status" data-decision-status role="status" aria-live="polite" hidden></p>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="management-empty">{% if booking_status == "WAITING" %}Không có yêu cầu nào trong danh sách chờ.{% elif booking_status == "PENDING" %}Không có đơn chờ duyệt. Yêu cầu chờ phòng trống nằm trong bộ lọc “Danh sách chờ”.{% else %}Không có lịch đặt ở trạng thái này.{% endif %}</p>
+      {% endif %}
+    </section>
+    <script src="{% static 'js/booking-decisions.js' %}" defer></script>
+  {% endif %}
+</section>
+{% endblock %}

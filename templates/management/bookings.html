@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Duyệt lịch đặt | Roomly{% endblock %}
+{% block content %}
+<section class="content-section management-page">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">{% if user.role == "ADMIN" %}KHU VỰC QUẢN TRỊ{% else %}KHU VỰC DUYỆT{% endif %}</div>
+      <h1 class="page-title">Duyệt lịch đặt</h1>
+    </div>
+    <a class="button button-outline button-small" href="{% url 'admin_dashboard' %}">Tổng quan</a>
+  </div>
+
+  <form method="get" class="management-filter">
+    <label for="booking-status">Trạng thái</label>
+    <select class="form-control" id="booking-status" name="status" onchange="this.form.submit()">
+      {% for value, label in status_options %}
+        <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </form>
+
+  {% if bookings %}
+    <div class="management-list">
+      {% for booking in bookings %}
+        <article class="management-booking">
+          <div class="management-booking-heading">
+            <div>
+              <h2>{{ booking.room.name }}</h2>
+              <p>{{ booking.start_time|date:"d/m/Y H:i" }} – {{ booking.end_time|date:"H:i" }}</p>
+            </div>
+            <span class="status-badge status-{{ booking.status|lower }}">{{ booking.status_label }}</span>
+          </div>
+          <div class="management-booking-details">
+            <span>{{ booking.attendee_count }} người</span>
+            <span>Mã người đặt: {{ booking.user_id }}</span>
+            <p>{{ booking.purpose }}</p>
+            {% if booking.decision_reason %}<p class="booking-purpose">Lý do: {{ booking.decision_reason }}</p>{% endif %}
+          </div>
+          {% if booking.status == "PENDING" %}
+            <form method="post" action="{% url 'admin_booking_decision' booking.id %}" class="management-decision-form">
+              {% csrf_token %}
+              <label class="visually-hidden" for="reason-{{ booking.id }}">Lý do từ chối (không bắt buộc)</label>
+              <input class="form-control" id="reason-{{ booking.id }}" name="reason" maxlength="1000"
+                placeholder="Lý do từ chối (không bắt buộc)">
+              <button class="button button-primary button-small" name="decision" value="APPROVED" type="submit">
+                Duyệt
+              </button>
+              <button class="button button-danger button-small" name="decision" value="REJECTED" type="submit">
+                Từ chối
+              </button>
+            </form>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state management-empty-state">
+      <span class="empty-icon">✓</span>
+      <h3>Không có yêu cầu phù hợp</h3>
+      <p>Thử chọn trạng thái khác để xem lịch đặt.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

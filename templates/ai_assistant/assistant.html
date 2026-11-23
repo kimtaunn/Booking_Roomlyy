@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Trợ lý AI | Roomly{% endblock %}
+{% block content %}
+<section class="assistant-page" data-api-url="{% url 'api_ask' %}">
+  <div class="assistant-heading">
+    <div class="eyebrow"><span class="eyebrow-dot"></span> ROOMLY AI ASSISTANT</div>
+    <h1>Xin chào, {{ user.first_name|default:"bạn" }} <span>✦</span></h1>
+    <p>Hỏi đáp hoặc bật tìm kiếm web để tra cứu thông tin mới. Câu trả lời có nguồn sẽ hiển thị liên kết tham khảo.</p>
+  </div>
+
+  <div class="assistant-shell">
+    <div class="assistant-toolbar">
+      <span class="assistant-status"><i></i> Trợ lý sẵn sàng</span>
+      <span class="assistant-model">OpenAI</span>
+    </div>
+    <div class="assistant-messages" id="assistant-messages" aria-live="polite">
+      <article class="chat-message assistant-message">
+        <span class="chat-avatar">R</span>
+        <div class="chat-content">
+          <strong>Roomly AI</strong>
+          <p>Chào bạn! Mình có thể giải đáp câu hỏi hoặc tìm thông tin mới trên web khi bạn bật tùy chọn bên dưới.</p>
+        </div>
+      </article>
+    </div>
+    <form class="assistant-composer" id="assistant-form">
+      {% csrf_token %}
+      <label class="sr-only" for="assistant-question">Câu hỏi</label>
+      <textarea id="assistant-question" name="question" maxlength="4000" rows="3"
+        placeholder="Nhập câu hỏi của bạn..." required></textarea>
+      <div class="composer-controls">
+        <label class="web-search-toggle">
+          <input type="checkbox" id="web-search">
+          <span class="toggle-track"><span></span></span>
+          <span>Tìm kiếm web <small>(có thể phát sinh phí API)</small></span>
+        </label>
+        <button class="button button-primary" id="assistant-submit" type="submit">
+          Gửi <span aria-hidden="true">→</span>
+        </button>
+      </div>
+    </form>
+    <p class="assistant-disclaimer">AI có thể trả lời chưa chính xác. Không nhập mật khẩu hoặc thông tin nhạy cảm.</p>
+  </div>
+</section>
+<script src="{% static 'js/assistant.js' %}" defer></script>
+{% endblock %}

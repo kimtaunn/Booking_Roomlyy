@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Đăng nhập | Roomly{% endblock %}
+{% block content %}
+<section class="firebase-login-page">
+  <div class="login-card">
+    <div class="login-heading">
+      <span class="login-icon" aria-hidden="true">R</span>
+      <div>
+        <h1>Chào mừng trở lại</h1>
+        <p>Đăng nhập để tiếp tục đặt phòng.</p>
+      </div>
+    </div>
+    {% if firebase_web_enabled %}
+      <form class="booking-form firebase-login-form" id="firebase-login-form"
+        data-session-url="{% url 'firebase_session_login' %}">
+        {% if request.GET.next %}
+          <input type="hidden" name="next" value="{{ request.GET.next }}">
+        {% endif %}
+        <div class="field-group">
+          <label for="firebase-email">Email</label>
+          <input class="form-control" id="firebase-email" name="email" type="email"
+            autocomplete="username" placeholder="email@example.com" required>
+        </div>
+        <div class="field-group">
+          <label for="firebase-password">Mật khẩu</label>
+          <input class="form-control" id="firebase-password" name="password" type="password"
+            autocomplete="current-password" placeholder="Nhập mật khẩu" required>
+        </div>
+        <p class="firebase-login-error" id="firebase-login-error" role="alert" aria-live="polite" hidden></p>
+        <button class="button button-primary button-wide" id="firebase-login-submit" type="submit">
+          Đăng nhập <span aria-hidden="true">→</span>
+        </button>
+        {{ firebase_web_config|json_script:"firebase-web-config" }}
+      </form>
+      <script type="module" src="{% static 'js/firebase-login.js' %}"></script>
+      <p class="login-help">
+        Chưa có tài khoản?
+        <a class="auth-link" href="{% url 'register' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}">
+          Đăng ký ngay
+        </a>
+      </p>
+    {% else %}
+      <div class="firebase-login-setup" role="status">
+        Tính năng đăng nhập hiện chưa sẵn sàng. Vui lòng thử lại sau.
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

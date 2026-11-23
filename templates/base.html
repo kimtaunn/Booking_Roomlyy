@@ -1,0 +1,115 @@
+
+{% load static %}
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>{% block title %}Roomly | Đặt phòng học{% endblock %}</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+  <header class="topbar {% if user.role == 'ADMIN' or user.role == 'APPROVER' %}topbar-management{% endif %}">
+    <a class="brand" href="{% url 'room_list' %}" aria-label="Roomly - Trang chủ">
+      <span class="brand-mark">R</span>
+      <span>roomly<span class="brand-dot">.</span></span>
+    </a>
+    <nav class="nav-links {% if user.role == 'ADMIN' or user.role == 'APPROVER' %}management-header-nav{% endif %}"
+      aria-label="{% if user.role == 'ADMIN' or user.role == 'APPROVER' %}Điều hướng quản trị{% else %}Điều hướng chính{% endif %}">
+      {% if user.is_authenticated and user.role == "ADMIN" %}
+        <a href="{% url 'admin_dashboard' %}">Tổng quan</a>
+        <a href="{% url 'admin_rooms' %}">Danh sách phòng</a>
+      {% elif user.is_authenticated and user.role == "APPROVER" %}
+      {% else %}
+        <a href="{% url 'room_list' %}">Không gian</a>
+        {% if user.is_authenticated %}
+          <a href="{% url 'my_bookings' %}">Lịch của tôi</a>
+          <a href="{% url 'booking_calendar' %}">Lịch trực tiếp</a>
+        {% endif %}
+      {% endif %}
+    </nav>
+    <div class="nav-actions">
+      {% if user.is_authenticated %}
+        {% if user.firebase_uid %}
+          <div class="notification-widget" id="firebase-notifications"
+            data-user-uid="{{ user.firebase_uid }}"
+            data-mark-read-url="{% url 'mark_notifications_read' %}"
+            data-booking-requests-url="{% url 'admin_rooms' %}?section=bookings#room-bookings">
+            <button class="button button-quiet button-small notification-toggle" id="notification-toggle"
+              type="button" aria-expanded="false" aria-controls="notification-panel">
+              Thông báo <span class="notification-count" id="notification-count" hidden></span>
+            </button>
+            <section class="notification-panel" id="notification-panel" aria-label="Thông báo mới nhất" hidden>
+              <p class="notification-state" id="notification-state">Đang tải thông báo...</p>
+              <ul class="notification-list" id="notification-list"></ul>
+            </section>
+          </div>
+        {% endif %}
+        <a class="header-profile" href="{% url 'profile' %}" aria-label="Hồ sơ cá nhân">
+          <span class="header-avatar">{{ user.first_name|slice:":1"|default:"U"|upper }}</span>
+          <span class="header-profile-copy">
+            <small>{{ user.get_role_display }}</small>
+            <strong>{{ user.first_name|default:"Tài khoản" }}</strong>
+          </span>
+          <span aria-hidden="true">›</span>
+        </a>
+        <form action="{% url 'logout' %}" method="post">
+          {% csrf_token %}
+          <button class="button button-quiet button-small" type="submit">Đăng xuất</button>
+        </form>
+      {% else %}
+        <a class="button button-quiet button-small" href="{% url 'login' %}">Đăng nhập</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <main>
+    {% if messages %}
+      <div class="message-stack" aria-live="polite">
+        {% for message in messages %}
+          <div class="message message-{{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="footer">
+    <span class="footer-brand">roomly.</span>
+    <span>Không gian phù hợp, đúng thời điểm.</span>
+  </footer>
+  {% if user.is_authenticated and user.firebase_uid and firebase_web_enabled %}
+    {{ firebase_web_config|json_script:"firebase-web-config" }}
+    <script type="module" src="{% static 'js/firebase-notifications.js' %}"></script>
+  {% endif %}
+  {% if user.is_authenticated %}
+    <aside class="ai-corner" id="ai-corner" aria-label="Trợ lý AI">
+      <button class="ai-corner-toggle" id="ai-corner-toggle" type="button" aria-expanded="false">
+        <span class="ai-corner-icon">✦</span>
+        <span>Trợ lý AI</span>
+        <span class="ai-corner-status">●</span>
+      </button>
+      <section class="ai-corner-panel" id="ai-corner-panel" hidden>
+        <div class="ai-corner-heading">
+          <div>
+            <strong>Trợ lý Roomly</strong>
+            <small>AI trợ lý có thể hỗ trợ 24/7</small>
+          </div>
+          <button type="button" id="ai-corner-close" aria-label="Đóng trợ lý">×</button>
+        </div>
+        <div class="ai-corner-messages" id="ai-corner-messages" aria-live="polite">
+          <p>Chào {{ user.first_name|default:"bạn" }}! Mình có thể hỗ trợ bạn tìm phòng hoặc giải đáp quy trình đặt phòng.</p>
+        </div>
+        <form class="ai-corner-form" id="ai-corner-form" data-api-url="{% url 'api_ask' %}">
+          {% csrf_token %}
+          <label class="sr-only" for="ai-corner-question">Câu hỏi</label>
+          <input id="ai-corner-question" name="question" maxlength="4000" placeholder="Nhập câu hỏi..." required>
+          <button type="submit" aria-label="Gửi câu hỏi">➤</button>
+        </form>
+      </section>
+    </aside>
+    <script src="{% static 'js/ai-corner.js' %}" defer></script>
+  {% endif %}
+</body>
+</html>

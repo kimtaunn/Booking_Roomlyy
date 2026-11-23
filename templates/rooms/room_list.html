@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Đặt phòng học & Lab | Roomly{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <div class="eyebrow"><span class="eyebrow-dot"></span> KHÔNG GIAN HỌC TẬP CỦA BẠN</div>
+    <h1>Một nơi tốt.<br><span>Một ý tưởng lớn.</span></h1>
+    <p class="hero-description">Tìm và đặt phòng học, phòng lab phù hợp cho buổi học, dự án hay buổi brainstorm tiếp theo.</p>
+    <a class="button button-primary" href="#rooms">Khám phá phòng <span aria-hidden="true">↓</span></a>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <div class="art-orbit orbit-one"></div>
+    <div class="art-orbit orbit-two"></div>
+    <div class="art-card">
+      <span class="art-card-icon">✳</span>
+      <span class="art-card-label">YOUR NEXT<br>GREAT IDEA</span>
+      <span class="art-card-line"></span>
+      <span class="art-card-small">starts here</span>
+    </div>
+    <span class="art-spark spark-one">✦</span>
+    <span class="art-spark spark-two">✳</span>
+  </div>
+</section>
+
+<section class="room-section" id="rooms">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">CHỌN KHÔNG GIAN</div>
+      <h2>Sẵn sàng cho kế hoạch của bạn?</h2>
+    </div>
+    <span class="room-count" id="room-count" aria-live="polite">{{ rooms|length }} không gian</span>
+  </div>
+
+  {% if rooms %}
+    <div class="room-catalog-tools" id="room-catalog">
+      <label class="room-catalog-search">
+        <span>Tìm phòng hoặc thiết bị</span>
+        <input class="form-control" id="room-search" type="search" placeholder="Ví dụ: Lab, máy chiếu">
+      </label>
+      <label>
+        <span>Loại phòng</span>
+        <select class="form-control" id="room-type-filter">
+          <option value="">Tất cả loại phòng</option>
+          <option value="CLASSROOM">Phòng học</option>
+          <option value="LAB">Phòng Lab</option>
+        </select>
+      </label>
+      <label>
+        <span>Sức chứa tối thiểu</span>
+        <input class="form-control" id="room-capacity-filter" type="number" min="1" step="1" placeholder="Số người">
+      </label>
+    </div>
+    <div class="room-grid">
+      {% for room in rooms %}
+        <article class="room-card" data-room-card data-room-type="{{ room.room_type }}" data-room-capacity="{{ room.capacity }}">
+          <div class="room-visual {% cycle 'visual-lilac' 'visual-mint' 'visual-peach' %}">
+            <span class="room-type-pill">{{ room.room_type_label }}</span>
+            <span class="room-illustration" aria-hidden="true">
+              {% if room.room_type == "LAB" %}⌬{% else %}▤{% endif %}
+            </span>
+            <span class="room-visual-index">0{{ forloop.counter }}</span>
+          </div>
+          <div class="room-card-body">
+            <div class="room-title-row">
+              <h3>{{ room.name }}</h3>
+              <span class="capacity"><span aria-hidden="true">♙</span> {{ room.capacity }} chỗ</span>
+            </div>
+            {% if room.equipment %}
+              <div class="equipment-list">
+                {% for item in room.equipment %}
+                  <span class="equipment-chip">{{ item }}</span>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p class="room-subtitle">Không gian sẵn sàng cho buổi học tiếp theo.</p>
+            {% endif %}
+            <a class="button button-outline room-book-button" href="{% url 'create_booking' room.pk %}">
+              Đặt phòng <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+    <p class="room-filter-empty" id="room-filter-empty" hidden>Không tìm thấy phòng phù hợp với tiêu chí đã chọn.</p>
+  {% else %}
+    <div class="empty-state">
+      <span class="empty-icon">⌂</span>
+      <h3>Chưa có phòng nào được mở</h3>
+      <p>Các phòng sẽ xuất hiện tại đây khi quản trị viên thêm không gian mới.</p>
+    </div>
+  {% endif %}
+</section>
+{% if rooms %}
+  <script src="{% static 'js/room-catalog.js' %}" defer></script>
+{% endif %}
+{% endblock %}

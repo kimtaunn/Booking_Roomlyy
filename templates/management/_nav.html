@@ -1,0 +1,13 @@
+<nav class="management-nav" aria-label="Điều hướng quản trị">
+  {% if request.resolver_match.url_name == "admin_bookings" %}
+    <a href="{% url 'admin_dashboard' %}">Tổng quan</a>
+    <a href="{% url 'admin_bookings' %}">Duyệt lịch</a>
+  {% elif user.role == "ADMIN" %}
+    <a href="{% url 'admin_dashboard' %}">Tổng quan</a>
+    <a href="{% url 'admin_rooms' %}">Quản lý phòng</a>
+    <a href="{% url 'admin_user_roles' %}">Phân quyền</a>
+  {% elif user.role == "APPROVER" %}
+    <a href="{% url 'admin_dashboard' %}">Tổng quan</a>
+    <a href="{% url 'admin_bookings' %}">Duyệt lịch</a>
+  {% endif %}
+</nav>

@@ -1,0 +1,9 @@
+Django>=5.2,<5.3
+dj-database-url>=2.3,<3
+django-cors-headers>=4.7,<5
+firebase-admin>=6,<8
+openai>=1.68,<3
+gunicorn>=23,<24
+psycopg2-binary>=2.9,<3
+qrcode>=8,<9
+whitenoise>=6.9,<7

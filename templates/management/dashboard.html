@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Quản trị | Roomly{% endblock %}
+{% block content %}
+<section class="content-section management-page">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">KHU VỰC QUẢN TRỊ</div>
+      <h1 class="page-title">Tổng quan hoạt động</h1>
+    </div>
+    <span class="role-badge">{{ user.get_role_display }}</span>
+  </div>
+  <div class="management-stats">
+    <article class="management-stat">
+      <span>Tổng số phòng</span>
+      <strong>{{ room_count }}</strong>
+      <a href="{% url 'admin_rooms' %}">Xem danh sách</a>
+    </article>
+    <article class="management-stat">
+      <span>Phòng đang hoạt động</span>
+      <strong>{{ active_room_count }}</strong>
+      <a href="{% url 'admin_rooms' %}">Quản lý phòng</a>
+    </article>
+    <article class="management-stat management-stat-attention">
+      <span>Yêu cầu chờ duyệt</span>
+      <strong>{{ pending_count }}</strong>
+      <a href="{% url 'admin_rooms' %}#room-bookings">Duyệt lịch</a>
+    </article>
+  </div>
+</section>
+{% endblock %}

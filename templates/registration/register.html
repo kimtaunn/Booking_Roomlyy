@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Đăng ký | Roomly{% endblock %}
+{% block content %}
+<section class="firebase-login-page">
+  <div class="login-card">
+    <div class="login-heading">
+      <span class="login-icon" aria-hidden="true">R</span>
+      <div>
+        <h1>Tạo tài khoản mới</h1>
+        <p>Đăng ký để bắt đầu đặt phòng.</p>
+      </div>
+    </div>
+    {% if firebase_web_enabled %}
+      <form class="booking-form firebase-login-form" id="firebase-register-form"
+        data-registration-url="{% url 'firebase_registration' %}">
+        {% if request.GET.next %}
+          <input type="hidden" name="next" value="{{ request.GET.next }}">
+        {% endif %}
+        <div class="field-group">
+          <label for="firebase-full-name">Họ và tên</label>
+          <input class="form-control" id="firebase-full-name" name="full_name" type="text"
+            autocomplete="name" minlength="2" maxlength="80" required>
+        </div>
+        <div class="field-group">
+          <label for="firebase-register-email">Email</label>
+          <input class="form-control" id="firebase-register-email" name="email" type="email"
+            autocomplete="username" placeholder="email@example.com" required>
+        </div>
+        <div class="field-group">
+          <label for="firebase-register-password">Mật khẩu</label>
+          <input class="form-control" id="firebase-register-password" name="password" type="password"
+            autocomplete="new-password" minlength="6" required>
+          <small class="form-hint">Firebase yêu cầu ít nhất 6 ký tự.</small>
+        </div>
+        <div class="field-group">
+          <label for="firebase-register-confirm">Nhập lại mật khẩu</label>
+          <input class="form-control" id="firebase-register-confirm" name="confirm_password" type="password"
+            autocomplete="new-password" minlength="6" required>
+        </div>
+        <p class="firebase-login-error" id="firebase-register-error" role="alert" aria-live="polite" hidden></p>
+        <button class="button button-primary button-wide" id="firebase-register-submit" type="submit">
+          Tạo tài khoản <span aria-hidden="true">→</span>
+        </button>
+        {{ firebase_web_config|json_script:"firebase-web-config" }}
+      </form>
+      <script type="module" src="{% static 'js/firebase-register.js' %}"></script>
+      <p class="login-help">
+        Đã có tài khoản?
+        <a class="auth-link" href="{% url 'login' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}">
+          Đăng nhập
+        </a>
+      </p>
+    {% else %}
+      <div class="firebase-login-setup" role="status">
+        Tính năng đăng ký hiện chưa sẵn sàng. Vui lòng thử lại sau.
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

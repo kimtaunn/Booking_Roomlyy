@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Sửa {{ room.name }} | Roomly{% endblock %}
+{% block content %}
+<section class="content-section management-page">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">KHU VỰC QUẢN TRỊ</div>
+      <h1 class="page-title">Cập nhật phòng</h1>
+      <p class="form-panel-note">Thay đổi sẽ áp dụng cho các yêu cầu đặt phòng mới.</p>
+    </div>
+    {% if request.GET.next == "bookings" %}
+      <a class="button button-outline button-small" href="{% url 'admin_rooms' %}?section=bookings#room-bookings">Quay lại lịch đặt</a>
+    {% else %}
+      <a class="button button-outline button-small" href="{% url 'admin_rooms' %}?section=rooms">Quay lại danh sách</a>
+    {% endif %}
+  </div>
+  <section class="management-panel management-form-panel">
+    <h2>{{ room.name }}</h2>
+    <form method="post" class="booking-form">
+      {% csrf_token %}
+      {% if request.GET.next == "bookings" %}
+        <input type="hidden" name="next" value="bookings">
+      {% endif %}
+      {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        {% if field.name != "is_active" %}
+          <div class="field-group">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+          </div>
+        {% endif %}
+      {% endfor %}
+      <label class="checkbox-field">{{ form.is_active }} Cho phép đặt phòng</label>
+      {% if form.is_active.errors %}<div class="field-error">{{ form.is_active.errors }}</div>{% endif %}
+      <button class="button button-primary button-wide" type="submit">Lưu thay đổi</button>
+    </form>
+  </section>
+</section>
+{% endblock %}

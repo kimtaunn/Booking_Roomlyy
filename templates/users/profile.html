@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Hồ sơ cá nhân | Roomly{% endblock %}
+{% block content %}
+<section class="profile-page">
+  <div class="profile-heading">
+    <div>
+      <span class="eyebrow"><span class="eyebrow-dot"></span> TÀI KHOẢN CỦA TÔI</span>
+      <h1>Hồ sơ cá nhân</h1>
+      <p>Quản lý thông tin cá nhân và hoạt động đặt phòng của bạn.</p>
+    </div>
+    <button class="button button-outline button-small" id="profile-edit-toggle" type="button">
+      <span aria-hidden="true">✎</span> Chỉnh sửa hồ sơ
+    </button>
+  </div>
+
+  <div class="profile-grid">
+    <aside class="profile-summary">
+      <div class="profile-cover">
+        <div class="profile-avatar">
+          <span>{{ user.first_name|slice:":1"|default:"U"|upper }}</span>
+          <i aria-hidden="true">●</i>
+        </div>
+      </div>
+      <div class="profile-person">
+        <h2>{{ profile_display_name }}</h2>
+        <p>{{ user.get_role_display }}</p>
+        <span>● Tài khoản {{ user.is_active|yesno:"đang hoạt động,đang khóa" }}</span>
+      </div>
+      <dl class="profile-details">
+        <div>
+          <dt>✉</dt>
+          <dd><small>Email</small><strong>{{ user.email|default:"Chưa cập nhật" }}</strong></dd>
+        </div>
+        {% if profile_phone %}
+        <div>
+          <dt>☎</dt>
+          <dd><small>Số điện thoại</small><strong>{{ profile_phone }}</strong></dd>
+        </div>
+        {% endif %}
+        {% if profile_department %}
+        <div>
+          <dt>⌂</dt>
+          <dd><small>Đơn vị công tác</small><strong>{{ profile_department }}</strong></dd>
+        </div>
+        {% endif %}
+      </dl>
+      <div class="profile-joined">
+        <small>Thành viên từ</small>
+        <strong>◷ {{ user.date_joined|date:"F Y" }}</strong>
+      </div>
+    </aside>
+
+    <div class="profile-content">
+      <div class="profile-stat-grid">
+        <article class="profile-stat">
+          <span class="profile-stat-icon">▣</span>
+          <div><strong>{{ booking_count }}</strong><small>Lượt đặt</small><em>+ lịch sử đặt phòng</em></div>
+        </article>
+        <article class="profile-stat">
+          <span class="profile-stat-icon">◷</span>
+          <div><strong>{{ booking_hours }}h</strong><small>Tổng thời gian sử dụng</small><em>{{ approved_count }} lượt được duyệt · tương đương {{ booking_days }} ngày</em></div>
+        </article>
+        <article class="profile-stat">
+          <span class="profile-stat-icon">♟</span>
+          <div><strong>{{ pending_count }}</strong><small>Đang chờ</small><em>Yêu cầu chờ duyệt</em></div>
+        </article>
+      </div>
+
+      <section class="profile-settings">
+        <div class="profile-section-heading">
+          <span class="profile-setting-icon">◎</span>
+          <div><strong>Cài đặt tài khoản</strong><small>Cấu hình nhận thông báo và bảo mật.</small></div>
+        </div>
+      </section>
+
+      <section class="profile-settings profile-settings-list">
+        <div class="profile-setting-row">
+          <span class="profile-setting-icon">▱</span>
+          <div><strong>Thông báo email</strong><small>Nhận cập nhật về lịch đặt phòng.</small></div>
+          <label class="profile-toggle"><input type="checkbox" checked><span></span></label>
+        </div>
+        <div class="profile-setting-row">
+          <span class="profile-setting-icon">♢</span>
+          <div><strong>Nhắc nhở hoạt động</strong><small>Nhận lời nhắc trước giờ sử dụng.</small></div>
+          <label class="profile-toggle"><input type="checkbox" checked><span></span></label>
+        </div>
+      </section>
+
+      <section class="profile-security">
+        <div class="profile-section-heading">
+          <span class="profile-setting-icon">◈</span>
+          <div><strong>Bảo mật &amp; quyền riêng tư</strong><small>Quản lý tài khoản và quyền truy cập.</small></div>
+        </div>
+        <div class="profile-security-content">
+          <div class="profile-security-actions">
+            <a href="{% url 'my_bookings' %}"><span>◷</span><strong>Hồ sơ lịch đặt</strong><i>›</i></a>
+            <a href="{% url 'booking_calendar' %}"><span>▣</span><strong>Lịch trực tiếp</strong><i>›</i></a>
+            {% if user.role == "ADMIN" %}
+            <a href="{% url 'admin_user_roles' %}"><span>♙</span><strong>Phân quyền tài khoản</strong><i>›</i></a>
+            {% endif %}
+            <form action="{% url 'logout' %}" method="post">
+              {% csrf_token %}
+              <button type="submit"><span>◎</span><strong>Đăng xuất</strong><i>›</i></button>
+            </form>
+          </div>
+          <aside class="profile-security-score">
+            <span>◷</span>
+            <strong>{{ approved_count }} điểm</strong>
+            <small>Lịch sử được duyệt</small>
+            <div></div>
+            <em>Bạn đang có {{ pending_count }} yêu cầu chờ duyệt</em>
+          </aside>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <dialog class="profile-edit-dialog" id="profile-edit-dialog">
+    <form method="post" class="booking-form profile-edit-form">
+      {% csrf_token %}
+      <div class="profile-edit-heading">
+        <div><span class="eyebrow">CHỈNH SỬA</span><h2>Thông tin cá nhân</h2></div>
+        <button type="button" id="profile-edit-close" aria-label="Đóng">×</button>
+      </div>
+      {% if profile_error %}
+        <p class="field-error">{{ profile_error }}</p>
+      {% endif %}
+      <div class="field-group">
+        <label for="profile-full-name">Họ và tên</label>
+        <input class="form-control" id="profile-full-name" name="full_name" minlength="2" maxlength="80"
+          value="{{ profile_display_name }}" required>
+      </div>
+      <div class="field-group">
+        <label for="profile-phone">Số điện thoại</label>
+        <input class="form-control" id="profile-phone" name="phone" inputmode="numeric"
+          minlength="8" maxlength="15" value="{{ profile_phone }}" placeholder="0987654321">
+      </div>
+      <div class="field-group">
+        <label for="profile-department">Đơn vị công tác</label>
+        <input class="form-control" id="profile-department" name="department" maxlength="100"
+          value="{{ profile_department }}" placeholder="Ví dụ: Khoa Công nghệ thông tin">
+      </div>
+      <button class="button button-primary button-wide" type="submit">Lưu thay đổi</button>
+    </form>
+  </dialog>
+</section>
+<script>
+  const editDialog = document.querySelector("#profile-edit-dialog");
+  document.querySelector("#profile-edit-toggle")?.addEventListener("click", () => editDialog?.showModal());
+  document.querySelector("#profile-edit-close")?.addEventListener("click", () => editDialog?.close());
+  {% if profile_error %}editDialog?.showModal();{% endif %}
+</script>
+{% endblock %}

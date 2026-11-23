@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Lịch đặt của tôi | Roomly{% endblock %}
+{% block content %}
+<section class="content-section">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">KHÔNG GIAN CỦA BẠN</div>
+      <h1 class="page-title">Lịch đặt của tôi</h1>
+    </div>
+    <a class="button button-primary" href="{% url 'room_list' %}#rooms">Đặt phòng mới <span aria-hidden="true">↗</span></a>
+  </div>
+  {% if bookings %}
+    <div class="booking-list">
+      {% for booking in bookings %}
+        <article class="booking-row">
+          <div class="booking-date">
+            <span>{{ booking.start_time|date:"d" }}</span>
+            <small>{{ booking.start_time|date:"M" }}</small>
+          </div>
+          <div class="booking-info">
+            <h2>{{ booking.room.name }}</h2>
+            <p>{{ booking.start_time|date:"d/m/Y H:i" }} – {{ booking.end_time|date:"d/m/Y H:i" }} · {{ booking.attendee_count }} người</p>
+            <p class="booking-purpose">{{ booking.purpose }}</p>
+          </div>
+          <span class="status-badge status-{{ booking.status|lower }}">{{ booking.status_label }}</span>
+          {% if booking.status == "APPROVED" and booking.qr_code_token %}
+            <details class="booking-checkin-qr">
+              <summary>Hiển thị mã QR check-in</summary>
+              <img src="{% url 'booking_qr' booking.id %}" alt="Mã QR check-in cho {{ booking.room.name }}" loading="lazy">
+              <p>Chỉ dùng trong khoảng 15 phút trước hoặc sau giờ bắt đầu.</p>
+            </details>
+          {% elif booking.status == "CHECKED_IN" and booking.checked_in_at %}
+            <p class="booking-checkin-time">Đã check-in lúc {{ booking.checked_in_at|date:"d/m/Y H:i" }}</p>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <span class="empty-icon">◷</span>
+      <h3>Lịch của bạn đang trống</h3>
+      <p>Chọn một không gian để lên lịch cho buổi học tiếp theo.</p>
+      <a class="button button-outline" href="{% url 'room_list' %}">Tìm phòng phù hợp</a>
+    </div>
+  {% endif %}
+  {% if waitlist_entries %}
+    <div class="section-heading waitlist-heading">
+      <div>
+        <div class="eyebrow">THEO DÕI CHỖ TRỐNG</div>
+        <h2>Danh sách chờ</h2>
+      </div>
+    </div>
+    <div class="booking-list">
+      {% for entry in waitlist_entries %}
+        <article class="booking-row">
+          <div class="booking-date">
+            <span>{{ entry.start_time|date:"d" }}</span>
+            <small>{{ entry.start_time|date:"M" }}</small>
+          </div>
+          <div class="booking-info">
+            <h2>{{ entry.room.name }}</h2>
+            <p>{{ entry.start_time|date:"d/m/Y H:i" }} – {{ entry.end_time|date:"d/m/Y H:i" }} · {{ entry.attendee_count }} người</p>
+            <p class="booking-purpose">{{ entry.purpose }}</p>
+          </div>
+          <span class="status-badge status-waiting">{{ entry.status_label }}</span>
+        </article>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

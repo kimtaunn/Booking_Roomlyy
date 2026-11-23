@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Lịch phòng | Roomly{% endblock %}
+{% block content %}
+<section class="content-section calendar-page" id="realtime-calendar">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">LỊCH ĐƯỢC CẬP NHẬT TRỰC TIẾP</div>
+      <h1 class="page-title">Lịch sử dụng phòng</h1>
+    </div>
+    <label class="calendar-room-filter">
+      <span>Phòng</span>
+      <select class="form-control" id="calendar-room">
+        <option value="">Tất cả phòng</option>
+        {% for room in rooms %}
+          <option value="{{ room.id }}">{{ room.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+  {% if firebase_web_enabled %}
+    <div class="calendar-toolbar">
+      <button class="button button-outline button-small" id="calendar-previous" type="button">← Tuần trước</button>
+      <strong id="calendar-week-label" aria-live="polite"></strong>
+      <button class="button button-outline button-small" id="calendar-next" type="button">Tuần sau →</button>
+    </div>
+    <p class="calendar-status" id="calendar-status" role="status">Đang tải lịch...</p>
+    <div class="calendar-event-list" id="calendar-events" aria-live="polite"></div>
+    {{ firebase_web_config|json_script:"calendar-firebase-config" }}
+    <script type="module" src="{% static 'js/firestore-calendar.js' %}"></script>
+  {% else %}
+    <div class="firebase-login-setup" role="status">
+      Lịch phòng hiện chưa sẵn sàng. Vui lòng thử lại sau.
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
