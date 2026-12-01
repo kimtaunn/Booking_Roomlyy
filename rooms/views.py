@@ -45,6 +45,118 @@ def _admin_firestore_unavailable():
     )
 
 
+def _management_booking_status(request):
+    booking_status = request.GET.get("booking_status", "ALL").strip()
+    if booking_status not in {
+        "PENDING",
+        "WAITING",
+        "APPROVED",
+        "CHECKED_IN",
+        "CANCELLED",
+        "ALL",
+    }:
+        return "ALL"
+    return booking_status
+
+
+def _bookings_for_management_section(db, all_bookings, section, booking_status):
+    if section != "bookings":
+        return all_bookings
+
+    waitlist_entries = (
+        list_waitlist_entries(db)
+        if booking_status in {"WAITING", "ALL"}
+        else []
+    )
+    if booking_status == "ALL":
+        bookings = [
+            booking
+            for booking in all_bookings
+            if booking.get("status")
+            in {"PENDING", "APPROVED", "CHECKED_IN", "CANCELLED"}
+        ]
+        bookings.extend(waitlist_entries)
+        return bookings
+    if booking_status == "WAITING":
+        return waitlist_entries
+    return [
+        booking
+        for booking in all_bookings
+        if booking.get("status") == booking_status
+    ]
+
+
+def _filter_rooms_by_search(rooms, search):
+    if not search:
+        return rooms
+
+    search_key = search.casefold()
+    filtered_rooms = []
+    for room in rooms:
+        name = room.get("name")
+        equipment = room.get("equipment", [])
+        if not isinstance(name, str):
+            name = ""
+        if not isinstance(equipment, list):
+            equipment = []
+        if search_key in name.casefold() or any(
+            isinstance(item, str) and search_key in item.casefold()
+            for item in equipment
+        ):
+            filtered_rooms.append(room)
+    return filtered_rooms
+
+
+def _add_room_booking_counts(rooms, bookings):
+    booking_counts = {}
+    for booking in bookings:
+        room_id = booking.get("room_id")
+        if room_id:
+            booking_counts[room_id] = booking_counts.get(room_id, 0) + 1
+    for room in rooms:
+        room["booking_count"] = booking_counts.get(room["id"], 0)
+
+
+def _add_booking_requester_details(db, bookings):
+    users_by_uid = {
+        user.firebase_uid: user
+        for user in get_user_model().objects.exclude(firebase_uid__isnull=True)
+    }
+    for booking in bookings:
+        user_id = booking.get("user_id")
+        local_user = users_by_uid.get(user_id)
+        profile = None
+        if user_id:
+            try:
+                profile_snapshot = db.collection("users").document(user_id).get()
+                if profile_snapshot.exists:
+                    profile = profile_snapshot.to_dict() or {}
+            except Exception:
+                profile = None
+        booking["booked_by_name"] = (
+            profile.get("full_name")
+            if profile and profile.get("full_name")
+            else local_user.get_full_name()
+            if local_user and local_user.get_full_name()
+            else local_user.email
+            if local_user and local_user.email
+            else local_user.username
+            if local_user
+            else "Người dùng chưa xác định"
+        )
+        booking["booked_by_email"] = (
+            profile.get("email")
+            if profile and profile.get("email")
+            else local_user.email
+            if local_user
+            else ""
+        )
+        booking["booked_by_phone"] = profile.get("phone", "") if profile else ""
+        booking["booked_by_department"] = (
+            profile.get("department", "") if profile else ""
+        )
+
+
 @booking_approver_required
 def admin_dashboard(request):
     try:
@@ -97,107 +209,18 @@ def manage_rooms(request):
     try:
         db = get_firestore_client()
         rooms = list_rooms(db)
-        booking_status = request.GET.get("booking_status", "ALL").strip()
-        if booking_status not in {
-            "PENDING",
-            "WAITING",
-            "APPROVED",
-            "CHECKED_IN",
-            "CANCELLED",
-            "ALL",
-        }:
-            booking_status = "ALL"
+        booking_status = _management_booking_status(request)
         all_bookings = list_bookings_by_status(db)
-        if section == "bookings":
-            waitlist_entries = (
-                list_waitlist_entries(db)
-                if booking_status in {"WAITING", "ALL"}
-                else []
-            )
-            if booking_status == "ALL":
-                bookings = [
-                    booking
-                    for booking in all_bookings
-                    if booking.get("status")
-                    in {"PENDING", "APPROVED", "CHECKED_IN", "CANCELLED"}
-                ]
-                bookings.extend(waitlist_entries)
-            elif booking_status == "WAITING":
-                bookings = waitlist_entries
-            else:
-                bookings = [
-                    booking
-                    for booking in all_bookings
-                    if booking.get("status") == booking_status
-                ]
-        else:
-            bookings = all_bookings
+        bookings = _bookings_for_management_section(
+            db, all_bookings, section, booking_status
+        )
     except (FirebaseConfigurationError, FirebaseError, GoogleAPICallError):
         return _admin_firestore_unavailable()
 
     search = request.GET.get("q", "").strip()[:100]
-    if search:
-        search_key = search.casefold()
-        filtered_rooms = []
-        for room in rooms:
-            name = room.get("name")
-            equipment = room.get("equipment", [])
-            if not isinstance(name, str):
-                name = ""
-            if not isinstance(equipment, list):
-                equipment = []
-            if search_key in name.casefold() or any(
-                isinstance(item, str) and search_key in item.casefold()
-                for item in equipment
-            ):
-                filtered_rooms.append(room)
-        rooms = filtered_rooms
-
-    booking_counts = {}
-    for booking in all_bookings:
-        room_id = booking.get("room_id")
-        if room_id:
-            booking_counts[room_id] = booking_counts.get(room_id, 0) + 1
-    for room in rooms:
-        room["booking_count"] = booking_counts.get(room["id"], 0)
-
-    users_by_uid = {
-        user.firebase_uid: user
-        for user in get_user_model().objects.exclude(firebase_uid__isnull=True)
-    }
-    for booking in bookings:
-        user_id = booking.get("user_id")
-        local_user = users_by_uid.get(user_id)
-        profile = None
-        if user_id:
-            try:
-                profile_snapshot = db.collection("users").document(user_id).get()
-                if profile_snapshot.exists:
-                    profile = profile_snapshot.to_dict() or {}
-            except Exception:
-                profile = None
-        booking["booked_by_name"] = (
-            profile.get("full_name")
-            if profile and profile.get("full_name")
-            else local_user.get_full_name()
-            if local_user and local_user.get_full_name()
-            else local_user.email
-            if local_user and local_user.email
-            else local_user.username
-            if local_user
-            else "Người dùng chưa xác định"
-        )
-        booking["booked_by_email"] = (
-            profile.get("email")
-            if profile and profile.get("email")
-            else local_user.email
-            if local_user
-            else ""
-        )
-        booking["booked_by_phone"] = profile.get("phone", "") if profile else ""
-        booking["booked_by_department"] = (
-            profile.get("department", "") if profile else ""
-        )
+    rooms = _filter_rooms_by_search(rooms, search)
+    _add_room_booking_counts(rooms, all_bookings)
+    _add_booking_requester_details(db, bookings)
 
     return render(
         request,

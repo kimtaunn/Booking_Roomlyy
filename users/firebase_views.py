@@ -76,6 +76,31 @@ def mark_notifications_read(request):
     return JsonResponse({"unread_count": 0, "marked_read": count})
 
 
+def _profile_booking_summary(bookings):
+    approved_bookings = [
+        booking
+        for booking in bookings
+        if booking.get("status") in {"APPROVED", "CHECKED_IN"}
+    ]
+    duration_seconds = 0.0
+    for booking in approved_bookings:
+        start_time = booking.get("start_time")
+        end_time = booking.get("end_time")
+        if not isinstance(start_time, datetime) or not isinstance(end_time, datetime):
+            continue
+        if timezone.is_naive(start_time):
+            start_time = timezone.make_aware(start_time)
+        if timezone.is_naive(end_time):
+            end_time = timezone.make_aware(end_time)
+        if end_time > start_time:
+            duration_seconds += (end_time - start_time).total_seconds()
+
+    pending_count = sum(
+        booking.get("status") == "PENDING" for booking in bookings
+    )
+    return approved_bookings, round(duration_seconds / 3600, 1), pending_count
+
+
 @login_required
 def firebase_profile(request):
     extra_profile = {}
@@ -148,28 +173,9 @@ def firebase_profile(request):
                 status=503,
             )
 
-    approved_bookings = [
-        booking
-        for booking in bookings
-        if booking.get("status") in {"APPROVED", "CHECKED_IN"}
-    ]
-    duration_seconds = 0.0
-    for booking in approved_bookings:
-        start_time = booking.get("start_time")
-        end_time = booking.get("end_time")
-        if not isinstance(start_time, datetime) or not isinstance(end_time, datetime):
-            continue
-        if timezone.is_naive(start_time):
-            start_time = timezone.make_aware(start_time)
-        if timezone.is_naive(end_time):
-            end_time = timezone.make_aware(end_time)
-        if end_time > start_time:
-            duration_seconds += (end_time - start_time).total_seconds()
-
-    pending_count = sum(
-        booking.get("status") == "PENDING" for booking in bookings
+    approved_bookings, booking_hours, pending_count = _profile_booking_summary(
+        bookings
     )
-    booking_hours = round(duration_seconds / 3600, 1)
     display_name = (
         extra_profile.get("display_name")
         or request.user.get_full_name()
