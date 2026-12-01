@@ -35,6 +35,8 @@ ALLOWED_HOSTS = [
     for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if host.strip()
 ]
+if not DEBUG:
+    ALLOWED_HOSTS.append(".onrender.com")
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.getenv(
